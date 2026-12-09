@@ -222,6 +222,21 @@
             visibility: visible;
             opacity: 1;
         }
+        .blog-figure {
+            max-width: 600px;
+            margin: 8px auto 28px;
+        }
+        .blog-figure img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        .blog-figure figcaption {
+            font-size: 0.92rem;
+            line-height: 1.6;
+            color: #555555;
+            margin-top: 10px;
+        }
         .blog-article hr.partial-rule {
             border: none;
             border-top: 2px solid #b52e31;
@@ -237,22 +252,21 @@
 
     <article class="blog-article">
         <h1 class="blog-title">A theory for reliability and scaling in LLMs</h1>
-        <p class="blog-dek">Why loss curves, benchmarks, retrieval, long outputs and fine-tuning behave the way they do, from two properties of a task.</p>
+        <p class="blog-dek">Why neural scaling law, retrieval, and fine-tuning behave the way they do.</p>
         <!-- <p class="blog-meta">Subho Majumdar</p> -->
 
 
-        <p>In late 2026, OpenAI and Anthropic each did something unusual: they published how the pretraining loss of their frontier models has fallen over the years,
-            and then disagreed about what it means.
-            OpenAI suggested loss as one basis for shared limits on frontier development; Anthropic replied that models with near-identical loss can differ substantially in capability
-            (I discuss both <a href="#loss-curves">below</a>).
-            Underneath the disagreement is a question this post tries to answer: why can two models with the same training loss differ so much in what they can do?
-            It sits alongside others.
+        <p>A few days ago, OpenAI and Anthropic each published how the pretraining loss of their frontier models has fallen over the years,
+            but disagreed about what it means.
+            OpenAI suggested that this is an argument in favor of shared limits on frontier development, and
+            Anthropic replied that models with near-identical loss can differ substantially in capability.
+            Underneath this disagreement are a few unanswered questions.
             Why do LLMs improve at different rates on different tasks?
             Why does retrieval fix some failures and leave others untouched?
             Why do errors snowball in some long outputs but not in others?
             Why does fine-tuning for one skill erode others?</p>
 
-        <p>These questions are usually studied separately.
+        <p>These questions are usually studied separately, and empirically.
             <span class="cite" tabindex="0">Neural scaling laws<span class="cite-card" role="tooltip">Jared Kaplan, Sam McCandlish, Tom Henighan, et al. <em>Scaling Laws for Neural Language Models</em>. arXiv:2001.08361, 2020.<a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">link</a></span></span>
             describe how loss falls with model size and data.
             <span class="cite" tabindex="0">Exposure bias<span class="cite-card" role="tooltip">Marc&rsquo;Aurelio Ranzato, Sumit Chopra, Michael Auli, et al. <em>Sequence Level Training with Recurrent Neural Networks</em>. ICLR 2016.<a href="https://arxiv.org/abs/1511.06732" target="_blank" rel="noopener">link</a></span></span>
@@ -260,7 +274,7 @@
             <span class="cite" tabindex="0">Retrieval augmentation<span class="cite-card" role="tooltip">Patrick Lewis, Ethan Perez, Aleksandra Piktus, et al. <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em>. NeurIPS 2020.<a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">link</a></span></span>
             supplies information the prompt lacks.
             <span class="cite" tabindex="0">Catastrophic forgetting<span class="cite-card" role="tooltip">James Kirkpatrick, Razvan Pascanu, Neil Rabinowitz, et al. <em>Overcoming catastrophic forgetting in neural networks</em>. Proceedings of the National Academy of Sciences 114(13):3521&ndash;3526, 2017.<a href="https://doi.org/10.1073/pnas.1611835114" target="_blank" rel="noopener">link</a></span></span>
-            describes how specialising a model costs it capabilities it already had.
+            describes how specializing a model costs it capabilities it already had.
             Each of these describes <em>what</em> happens. We know much less about <em>why</em>, and have mostly taken for granted that
             these phenomena are the way they are because&hellip; they just are.</p>
 
@@ -273,20 +287,20 @@
         <div class="blog-summary">
             <p class="blog-summary-title">The argument in brief</p>
             <ul>
-                <li><strong>Reliability has a ceiling set by the input.</strong> No model can be more certain about the answer than its input allows. More compute does not move this ceiling; relevant context does.</li>
-                <li><strong>Error growth depends on task structure, not just length.</strong> How a mistake propagates through a long output depends on which parts of the output constrain which others. This also determines where verifiers help.</li>
-                <li><strong>Scaling and forgetting come from the same structure.</strong> Applied to a mixture of training tasks, the dependency structure yields scaling-law exponents and an account of why fine-tuning causes forgetting.</li>
-                <li><strong>Loss is one term among several.</strong> Read through this lens, a pretraining loss curve tracks only one of the quantities that determine capability, which is why the curves OpenAI and Anthropic published leave so much unexplained.</li>
+                <li><strong>LLM reliability has a ceiling set by the input.</strong> No model can be more certain about the answer than the subjectivity in its input allows. More compute does not move this ceiling, but relevant context can (sometimes).  This also determines where verifiers help.</li>
+                <li><strong>Generation error is a property of task structure.</strong> How an earlier mistake cascades onto later parts of a long output depends on which parts of the output constrain which others.</li>
+                <li><strong>Scaling and forgetting come from the same structure.</strong> Applied to a mixture of training tasks, the inter-token dependency structure yields scaling-law exponents and explains why fine-tuning can cause catastrophic forgetting.</li>
+                <li><strong>Loss function is not all we need.</strong> Read through this lens, a pretraining loss curve tracks only one of the quantities that determine capability, which is why the curves OpenAI and Anthropic published leave so much unexplained.</li>
             </ul>
         </div>
 
         <h2>Limits of reliability</h2>
 
-        <p>Start with a simple observation. If you ask for &ldquo;a function that sorts this list&rdquo; without saying ascending or descending,
+        <p>Let's start with a simple observation. If you ask for &ldquo;a function that sorts this list&rdquo; without saying ascending or descending,
             no model, however large, can be sure which you meant. The information is not in the prompt.
             The first idea in the paper makes this precise.</p>
 
-        <p>Let $X$ be the observable input and $Y$ the target output. The <strong>reliability ceiling</strong> is</p>
+        <p>Let $X$ be the observable input and $Y$ the target output. We define the <strong>reliability ceiling</strong> as</p>
 
         <p>$$R^\star:=\frac{I(X;Y)}{H(Y)} =1-\frac{H(Y\mid X)}{H(Y)}.$$</p>
 
@@ -294,22 +308,21 @@
             and $I(X;Y)$ is the information the input carries about the output.
             So $R^\star$ is the fraction of the uncertainty about the answer that the input resolves.
             For a model whose output $\widehat Y$ depends on the target only through $X$,
-            the data processing inequality (processing cannot create information) gives</p>
+            the data processing inequality gives</p>
 
         <p>$$I(\widehat Y;Y)\leq I(X;Y), \qquad \frac{I(\widehat Y;Y)}{H(Y)}\leq R^\star.$$</p>
 
-        <p>In words: a model's output cannot tell you more about the right answer than its input did.
+        <p>In plain words, a model's output cannot tell you more about the right answer than its input did.
             This bound holds whatever the architecture.
-            More computation can help a model use the information it has more effectively;
+            More computation can help a model use the information it has more effectively, but
             it cannot recover information about a particular target that is absent from everything the model observes.
-            The statement assumes a fixed task distribution and a fixed set of things the model can observe.</p>
 
         <p>This gives a theoretical starting point for <strong>task-dependent performance ceilings</strong>.
             Tasks differ in how fully their inputs determine an acceptable output.
             A fully specified computational problem and an open-ended writing prompt leave different kinds of uncertainty unresolved.
-            The ceiling is a normalised information quantity, however, and should not be read directly as an accuracy percentage.</p>
+            </p>
 
-        <p>The paper splits the unresolved fraction into two parts:</p>
+        <p>The paper splits this unresolved fraction of output uncertainty into two parts:</p>
 
         <p>$$1-R^\star=\delta_r+\delta_u.$$</p>
 
@@ -325,38 +338,30 @@
         <p>$$\widetilde R^\star-R^\star =\frac{I(\widetilde C;Y\mid X)}{H(Y)}.$$</p>
 
         <p>That is, context helps exactly as much as it tells you about the answer beyond what the input already did.
-            This gives a common reading of retrieval, few-shot examples and tool outputs: each can expose information about the target that the original input lacked.
-            Under the paper's assumptions, the gain is bounded by $\delta_r$, so no amount of context removes subjective ambiguity.
-            Because what matters is new information about the target, context length alone does not determine the benefit.
-            Nor does a higher ceiling guarantee that a particular model reaches it.</p>
-
-        <p><strong>Benchmark instability is another consequence.</strong>
-            When an input admits several legitimate outputs, scoring against a single stored reference adds noise even if the model does not change.
-            A model that always gives a correct answer is still marked wrong whenever its answer differs from the reference,
-            and its score shifts depending on which reference was sampled.
-            The paper formalises this loss of repeatability under exact-match evaluation.
-            It traces an evaluation problem back to the same conditional uncertainty that defines the ceiling,
-            and argues for scoring against sets of acceptable outputs and reporting sensitivity to the reference, particularly when comparing models on open-ended tasks.</p>
+            This gives a common explanation of retrieval augmentation, few-shot examples, and tool calls:
+            each can expose information about the target that the original input lacked.
+            The gain is bounded by $\delta_r$, so no amount of context removes subjective ambiguity.
+        </p>
 
         <h2>Limits of autoregressive generation</h2>
 
         <p>The ceiling says how well a model could do in principle. It does not say how a model's output degrades as it generates.
-            LLMs produce text one token at a time, each conditioned on what came before:</p>
+            LLMs produce text one token at a time ($\widehat y_t$), conditioned on what came before ($\widehat y_{&lt;t})$:</p>
 
         <p>$$Q_\theta(\widehat y\mid X) =\prod_{t=1}^{L}Q_\theta(\widehat y_t\mid\widehat y_{&lt;t},X).$$</p>
 
-        <p>During training the model always sees the correct previous tokens, a setup called <em>teacher forcing</em>.
+        <p>During training the model always sees the correct previous tokens (teacher forcing).
             During generation it sees its own, so an early mistake becomes part of the input for everything that follows.
             But length alone does not determine the damage.
             Forgetting to close a bracket and misreading the premise of an argument are both single errors,
             yet the first is local and easy to fix while the second can derail everything after it.</p>
 
-        <p>To measure this, the paper defines <strong>sequence fidelity</strong>, the probability that the whole output is close enough to acceptable:</p>
+        <p>To measure this, we define <strong>sequence fidelity</strong>, the probability that the whole output is close enough to acceptable:</p>
 
         <p>$$F_\theta:=\Pr\!\left[d(\widehat Y,Y)\leq\eta\right],$$</p>
 
         <p>where $d$ measures distance between texts and $\eta$ sets the acceptance threshold.
-            An impossibility result identifies conditions under which the input does not contain enough information to push $F_\theta$ towards one,
+            An impossibility result identifies conditions under which the input does not contain enough information to push $F_\theta$ toward one,
             even when several answers count as acceptable.
             Further bounds account for the contribution of accumulated generation errors.</p>
 
@@ -369,7 +374,16 @@
             once you already know the input and every other position.
             A <em>banded</em> kernel keeps dependencies local, as with syntax or short-range grammar.
             A <em>dense</em> kernel spreads them across the sequence, as in a proof or a story where an early premise constrains the conclusion.
-            Structured outputs like code often combine strong local constraints with a few long-range links, such as a variable defined at the top and used at the bottom.</p>
+            Structured outputs like code often combine strong local constraints with a few long-range links, such as a variable defined at the top and used at the bottom (see figure).</p>
+
+        <figure class="blog-figure">
+            <img src="../images/limits_of_llms_dependency_kernels.png"
+                 alt="Heatmaps of estimated conditional mutual information between output positions t and t' (0 to 31) for HumanEval, MBPP, GSM8K, CNN/DailyMail and WritingPrompts. Code and math tasks show wider, brighter bands around the diagonal; summarization and story writing show narrow, faint bands."
+                 loading="lazy">
+            <figcaption>Estimated dependency kernels $K_Y(t,t')$ over the first 32 output positions for five tasks.
+                The code (HumanEval, MBPP) and math (GSM8K) kernels have wider, stronger bands around the diagonal.
+                The summarization (CNN/DailyMail) and story-writing (WritingPrompts) kernels are narrow and weak over this window.</figcaption>
+        </figure>
 
         <p>Different kernels give different bounds on how fidelity degrades with length.
             This offers a task-level explanation of <strong>heterogeneous error propagation</strong>:
@@ -378,14 +392,13 @@
 
         <p><strong>Verification fits in as an intervention on drift.</strong>
             A verifier that catches a deviation and restores the prefix to a correct state stops that error from compounding.
-            The formal result assumes an idealised verifier whose corrections never make things worse;
+            The formal result in the paper assumes an idealized verifier whose corrections never make things worse:
             practical checkers such as compilers, type checkers and unit tests approximate this for the errors they can detect.</p>
 
         <p>This ties the value of verification to task structure.
             Syntax and type errors can be caught before generation finishes, because the constraints they violate are local.
             Global coherence may depend on text not yet written.
-            The framework therefore suggests studying verifiers together with the dependency structure of the task,
-            rather than assuming that checking more often is enough to characterise their benefit.</p>
+            The framework therefore suggests studying verifiers <em>together</em> with the dependency structure of the task.</p>
 
         <h2>Limits of scaling</h2>
 
@@ -394,10 +407,11 @@
 
         <p>$$\overline K:=\mathbb E_{\tau\sim\mathcal T}[K_Y^\tau].$$</p>
 
-        <p>Decomposing $\overline K$ gives its <em>modes</em>: recurring patterns of dependency, ordered from most to least prevalent.
+        <p>A spectral decomposition of $\overline K$ gives its <em>modes</em>: recurring patterns of dependency, ordered from most to least prevalent.
             Roughly, the leading modes are structure shared by a great deal of text, such as local grammar and common idioms,
-            and the tail is rarer, more specialised structure.
-            As is typical of natural data, the paper assumes that both the strength of the modes and the useful prediction signal they carry fall off as power laws:</p>
+            and the tail is rarer, more specialized structure.
+            As is typical of natural data, we assume power law decays for the strength of the modes
+            and the useful prediction signal they carry:</p>
 
         <p>$$\overline\sigma_k\asymp k^{-\nu_{\mathcal T}}, \qquad \mathbb E_\tau[(\overline f_k^\tau)^2]\asymp k^{-\overline\mu}.$$</p>
 
@@ -420,7 +434,7 @@
             Increasing one resource far beyond the other leaves the binding limitation largely intact.
             Scaling both together recovers the
             <span class="cite" tabindex="0">Chinchilla<span class="cite-card" role="tooltip">Jordan Hoffmann, Sebastian Borgeaud, Arthur Mensch, et al. <em>Training Compute-Optimal Large Language Models</em>. NeurIPS 2022.<a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">link</a></span></span>-style
-            power-law behaviour.</p>
+            power-law behavior.</p>
 
         <p>The first term, $H(Y\mid X)$, links scaling back to reliability. Cross-entropy loss splits exactly into two parts:</p>
 
@@ -432,7 +446,7 @@
             The framework thus places scaling and context augmentation in the same equation while showing that they act on different terms.</p>
 
         <p><strong>Catastrophic forgetting follows from the same representational budget.</strong>
-            Fine-tuning shifts a fixed capacity budget toward modes useful for the target task, and modes supporting other tasks may be suppressed.
+            Fine-tuning shifts a fixed model capacity budget toward modes useful for the target task, and modes supporting other tasks may be suppressed.
             How exposed another task is depends on how closely its dependency structure aligns with the target's:</p>
 
         <p>$$\rho(\tau,\tau^\star) :=\frac{\operatorname{tr}(K_Y^\tau K_Y^{\tau^\star})} {\lVert K_Y^\tau\rVert_F\,\lVert K_Y^{\tau^\star}\rVert_F}.$$</p>
@@ -440,51 +454,49 @@
         <p>This is essentially a cosine similarity between two tasks' dependency kernels.
             Under the paper's shared-basis approximation and capacity model, the forgetting bound contains a factor $\sqrt{1-\rho(\tau,\tau^\star)^2}$.
             Tasks that rely on patterns similar to the fine-tuning target are protected; tasks that rely on different patterns are exposed.
-            Specialisation and forgetting thus come from the same finite budget of modes that produces capacity scaling.</p>
+            Specialization and forgetting thus come from the same finite budget of modes that produces capacity scaling.</p>
 
         <h2 id="loss-curves">Reading the published loss curves</h2>
 
         <p>Pretraining loss, often reported as log-perplexity, is the average cross-entropy of a base model's next-token predictions on held-out text.
-            Lower means the model is less surprised by the text.
-            Within two weeks of each other, two frontier developers published how this number has changed across their models:</p>
+            Within two weeks of each other, two frontier AI developers published how this number has changed across their models:</p>
 
         <ul>
             <li><strong>OpenAI.</strong> In
-                <span class="cite" tabindex="0">Perplexity and Intelligence<span class="cite-card" role="tooltip">Jakub Pachocki. <em>Perplexity and Intelligence</em>. OpenAI, 22 November 2026.<a href="https://openai.com/index/perplexity-and-intelligence" target="_blank" rel="noopener">link</a></span></span>,
+                <span class="cite" tabindex="0">Perplexity and Intelligence<span class="cite-card" role="tooltip">Jakub Pachocki. <em>Perplexity and Intelligence</em>. OpenAI, November 22, 2026.<a href="https://openai.com/index/perplexity-and-intelligence" target="_blank" rel="noopener">link</a></span></span>,
                 Jakub Pachocki reports base-model log-perplexity on a fixed held-out dataset drawn from OpenAI's internal codebase:
                 about 0.99 for GPT-3.5, 0.91 for GPT-4, and below 0.8 for recent models, with a steep drop during 2026.
-                He proposes common limits, based on perplexity and other measurements, that developers would commit not to cross
-                until the ability to monitor AI behaviour reaches a concrete milestone.</li>
-            <li><strong>METR.</strong> An
-                <span class="cite" tabindex="0">analysis of OpenAI's data<span class="cite-card" role="tooltip">Ajeya Cotra, Jean-Stanislas Denain, Tom Cunningham. <em>Interpreting a recent acceleration in pretraining loss</em>. METR, 24 November 2026 (updated 4 December 2026).<a href="https://metr.org/blog/2026-11-24-interpreting-a-recent-acceleration-in-pretraining-loss/" target="_blank" rel="noopener">link</a></span></span>
-                estimates that OpenAI's loss has fallen roughly 4 to 10 times faster since early 2026 than in 2022&ndash;2025.</li>
+                An independent
+                <span class="cite" tabindex="0">analysis by METR<span class="cite-card" role="tooltip">Ajeya Cotra, Jean-Stanislas Denain, Tom Cunningham. <em>Interpreting a recent acceleration in pretraining loss</em>. METR, November 24, 2026 (updated December 4, 2026).<a href="https://metr.org/blog/2026-11-24-interpreting-a-recent-acceleration-in-pretraining-loss/" target="_blank" rel="noopener">link</a></span></span>
+                estimates that this loss has fallen roughly 4 to 10 times faster since early 2026 than in 2022&ndash;2025.
+                Pachocki proposes common capability limits, based on perplexity and other measurements, that developers could commit not to cross
+                until the ability to monitor AI behavior reaches a concrete milestone.</li>
             <li><strong>Anthropic.</strong> In
-                <span class="cite" tabindex="0">Measuring model capabilities for pacing the frontier<span class="cite-card" role="tooltip">Jared Kaplan. <em>Measuring model capabilities for pacing the frontier</em>. Anthropic, 4 December 2026.<a href="https://www.anthropic.com/research/measuring-capabilities-pacing-frontier" target="_blank" rel="noopener">link</a></span></span>,
+                <span class="cite" tabindex="0">Measuring model capabilities for pacing the frontier<span class="cite-card" role="tooltip">Jared Kaplan. <em>Measuring model capabilities for pacing the frontier</em>. Anthropic, December 4, 2026.<a href="https://www.anthropic.com/research/measuring-capabilities-pacing-frontier" target="_blank" rel="noopener">link</a></span></span>,
                 Jared Kaplan publishes Anthropic's own curve and argues that loss alone is a poor pacing metric.
                 Claude 3.5, 3.6 and 3.7 Sonnet have near-identical pretraining losses but internal capability-index scores of 130, 133 and 140.
                 In the same comparison, GPT-4.5 has lower loss than o3 (about 0.876 versus 0.902) but a lower score (137 versus 149).</li>
         </ul>
 
-        <p>I will not take a position on the policy question here.
-            But these are the first long, consistently measured loss series released by frontier developers,
-            and several issues raised in the posts correspond directly to terms in the framework above.</p>
+        <p>I will not take a position on the policy question here, but several issues raised in the posts 
+            connect directly to our framework above.</p>
 
         <p><strong>The unknown floor is the conditional entropy of the evaluation set.</strong>
             Both labs note that nobody knows the lowest achievable loss.
             In the decomposition above, that floor is $H(Y\mid X)$ for the held-out corpus,
             and only the KL term can be reduced by training.
-            This is one reason the two labs' numbers cannot be compared: different corpora have different floors,
-            so the levels reflect the data as much as the models.
+            This is one reason why the two labs' numbers are not comparable: different training corpora have different floors,
+            so the metrics reported reflect the data as much as the models.
             It also makes a raw curve hard to read without an estimate of the floor.
             Take OpenAI's move from about 0.91 to about 0.76.
-            If the floor is 0.6, that removes about half of the reducible loss; if the floor is 0.3, about a quarter.
-            (METR's effective-compute calculation assumes a floor in this range.)
+            If the floor is 0.6, that removes about half of the reducible loss; if the floor is 0.3, about a quarter
+            (METR's effective-compute calculation assumes a floor in this range).
             Pachocki's remark that, as the floor approaches, smaller gains in perplexity will correspond to larger leaps in intelligence makes the same point:
             progress is better measured on the excess loss $\mathcal L-H(Y\mid X)$ than on $\mathcal L$ itself.</p>
 
         <p><strong>One loss value averages over many tasks.</strong>
             A held-out loss is a single average over everything the evaluation corpus contains, in OpenAI's case code.
-            In the framework, capability on a particular task depends on whether the modes it needs are represented and learnable,
+            In our framework, capability on a particular task depends on whether the modes it needs are represented and learnable,
             and on how its dependency structure aligns with the rest of the mixture.
             Very different allocations across modes can produce the same average.
             So two models with equal loss can differ on particular tasks,
@@ -492,25 +504,24 @@
 
         <p><strong>Post-training reallocates capacity rather than compressing more.</strong>
             Kaplan's central observation is that large-scale reinforcement learning brought large capability gains with almost no change in loss.
-            Pretraining loss is measured on the base model, so by construction it never sees post-training.
-            The framework describes what that stage does: as in the forgetting analysis, fine-tuning shifts a fixed capacity budget toward modes useful for the target tasks.
+            Our proposal describes what happens during post-training:
+            fine-tuning shifts a fixed capacity budget toward modes useful for the target tasks.
             That can raise fidelity on those tasks while leaving the average loss on a broad corpus unchanged, or even slightly worse.
-            The Sonnet sequence fits this picture: flat pretraining loss, rising capability.</p>
+            The comparison of three Sonnet models above, where pretraining loss flattens but capability rises, fits this picture.</p>
 
         <p><strong>Held-out loss is computed under teacher forcing.</strong>
             Pachocki notes that chain-of-thought reasoning does not reduce perplexity, even though it greatly increases capability.
-            The framework predicts this.
+            Our framework predicts this.
             Held-out loss scores each token given the true prefix, so it never sees the drift that occurs when a model conditions on its own output.
             Fidelity on long outputs depends on how the task's dependency structure propagates errors and on whether they are caught and corrected.
             Reasoning traces and verification act on that mechanism, and on how effectively the model uses information it already has.
             They cannot raise the reliability ceiling, since self-generated tokens carry no information about the target beyond $X$,
             but they can narrow the gap between what a model achieves and that ceiling.
-            Retrieval and tool use are different: they add observable context, and so can raise the ceiling itself.
-            A pretraining loss measures none of these effects.</p>
+            On the other hand, retrieval and tool use add observable context, and can raise the ceiling itself.</p>
 
         <p><strong>A faster-falling loss may partly reflect changed exponents.</strong>
             METR notes that scaling-law exponents and irreducible losses have likely changed over time, which weakens any conversion of the 2026 drop into effective compute.
-            The framework gives one reason the exponents should move: $\alpha$ and $\beta$ depend on the training mixture's spectrum $(\nu_{\mathcal T},\overline\mu)$,
+            Our framework gives one reason the exponents should move: $\alpha$ and $\beta$ depend on the training mixture's spectrum $(\nu_{\mathcal T},\overline\mu)$,
             so a change in data mixture or training recipe changes the slope of the curve, not only the position on it.
             Task alignment $\rho$ adds a further caveat.
             OpenAI's evaluation corpus is code. If training mixtures have shifted toward code-like dependency structure,
@@ -536,15 +547,16 @@
 
         <p>Each of these is a separate quantity, and they can move independently.
             Whether that argues for several pacing metrics, as Anthropic proposes, or for perplexity alongside other measurements, as OpenAI's proposal already allows,
-            is a policy question. The theoretical point is narrower: a single number cannot represent all of them.</p>
+            is a policy question.</p>
 
         <h2>Looking ahead</h2>
 
-        <p>The central proposal is that task-dependent ceilings, the benefit of context, reference-sensitive evaluation, error propagation, verification, scaling and forgetting can all be studied within one framework.
+        <p>The central proposal in my paper is that task-dependent ceilings, the benefit of context, reference-sensitive evaluation, error propagation, verification, scaling and forgetting can all be studied within one framework.
             How much the input reveals about the output sets the information limit.
             How the output's parts depend on one another governs error propagation and, under additional assumptions, the cost of learning and representing a mixture of tasks.</p>
 
-        <p>The next step is empirical: develop reliable estimators of these quantities, test whether they predict differences across tasks and training mixtures, and find where the assumptions break.
+        <p>To validate the theory, the next (empirical) steps are to develop reliable estimators of the quantities proposed,
+            test whether they predict differences across tasks and training mixtures, and find where the assumptions break.
             The newly published loss series are a natural first test case, especially if developers also report loss on held-out sets with different dependency structure.
             I would welcome feedback from researchers working on scaling, evaluation, long-form generation and continual learning.</p>
 
