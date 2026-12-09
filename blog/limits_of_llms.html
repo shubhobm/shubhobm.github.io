@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="description" content="A common theoretical framework connecting reliability ceilings, autoregressive drift, scaling laws, and catastrophic forgetting in language models."/>
+    <meta name="keywords" content="Subho Majumdar, language models, scaling laws, reliability, LLM"/>
+    <meta name="robots" content="index,follow"/>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <title>Limits of LLMs | Subho Majumdar</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:wght@300;400;700&display=swap" rel="stylesheet">
+
+    <!-- Latest compiled and minified CSS -->
+    <link rel="stylesheet" href="../stylesheets/bootstrap.min.css">
+    <!-- Font Awesome for general icons -->
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v6.0.0/css/all.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="../stylesheets/github-light.css">
+    <link rel="stylesheet" href="../stylesheets/styles.css">
+    <link rel="stylesheet" href="../stylesheets/academic-enhancements.css">
+
+    <!-- MathJax for LaTeX rendering -->
+    <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" id="MathJax-script" async></script>
+
+    <nav class="navbar navbar-expand-md navbar-dark" style="background-color: #b52e31; box-shadow:3px 3px 3px rgba(0, 0, 0, 0.1)">
+        <div class="container container-fluid" style="width:1200px">
+            <a class="navbar-brand" href="../index.html" style="text-decoration:none">Subho Majumdar</a>
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#collapsibleNavbar">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="collapsibleNavbar">
+                <ul class="navbar-nav">
+                    <li class="nav-item"><a class="nav-link" style="text-decoration:none" href="../index.html">About</a></li>
+                    <li class="nav-item"><a class="nav-link" style="text-decoration:none" href="../publications.html">Publications</a></li>
+                    <li class="nav-item"><a class="nav-link" style="text-decoration:none" href="../professionalactivities.html">Activities</a></li>
+                    <li class="nav-item"><a class="nav-link" style="text-decoration:none" href="../media.html">Media</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <style type="text/css">
+        body.blog-body {
+            background: linear-gradient(to right, #ffffff 80%, #f8f8f8);
+            font-family: "Inter", sans-serif;
+            color: #333333;
+        }
+        .blog-container {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 40px 20px 60px;
+        }
+        .blog-title {
+            font-family: "Merriweather", serif;
+            font-weight: 700;
+            font-size: 2rem;
+            color: #333333;
+            margin-bottom: 6px;
+            line-height: 1.3;
+        }
+        .blog-meta {
+            color: #777777;
+            font-size: 0.95rem;
+            margin-bottom: 32px;
+        }
+        .blog-article {
+            width: 100%;
+            max-width: 100%;
+            float: none;
+            display: block;
+        }
+        .blog-article p {
+            font-size: 1.05rem;
+            line-height: 1.75;
+            margin-bottom: 18px;
+            text-align: left;
+        }
+        .blog-article h2 {
+            font-family: "Merriweather", serif;
+            font-weight: 700;
+            font-size: 1.4rem;
+            color: #b52e31;
+            margin-top: 44px;
+            margin-bottom: 18px;
+            border-bottom: 2px solid #f0d3d3;
+            padding-bottom: 8px;
+        }
+        .blog-article a {
+            color: #b52e31;
+            text-decoration: underline;
+        }
+        .blog-article a:hover {
+            color: #8b1e21;
+        }
+        .blog-article strong {
+            color: #333333;
+        }
+        .blog-article mjx-container {
+            overflow-x: auto;
+            overflow-y: hidden;
+            max-width: 100%;
+        }
+        .back-link {
+            display: inline-block;
+            margin-bottom: 24px;
+            font-size: 0.95rem;
+        }
+        .back-link i {
+            margin-right: 6px;
+        }
+        .blog-dek {
+            font-family: "Merriweather", serif;
+            font-size: 1.1rem;
+            color: #666666;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+        .blog-summary {
+            border: 1px solid #f0d3d3;
+            border-radius: 6px;
+            padding: 16px 20px 6px;
+            margin: 8px 0 28px;
+        }
+        .blog-summary .blog-summary-title {
+            font-family: "Merriweather", serif;
+            font-weight: 700;
+            color: #b52e31;
+            margin-bottom: 10px;
+        }
+        .blog-article ul {
+            padding-left: 22px;
+            margin-bottom: 18px;
+        }
+        .blog-article li {
+            font-size: 1.05rem;
+            line-height: 1.75;
+            margin-bottom: 10px;
+        }
+        .blog-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0 24px;
+            font-size: 0.98rem;
+        }
+        .blog-table th, .blog-table td {
+            text-align: left;
+            padding: 8px 12px;
+            border-bottom: 1px solid #f0d3d3;
+            vertical-align: top;
+        }
+        .blog-table th {
+            color: #b52e31;
+            font-weight: 600;
+            border-bottom: 2px solid #f0d3d3;
+        }
+        .blog-reference {
+            font-size: 0.95rem;
+            color: #555555;
+        }
+        /* Citation tooltips: hover (or tap/focus) to show bibliographic details and link */
+        .blog-article .cite {
+            position: relative;
+            color: #b52e31;
+            border-bottom: 1px dotted #b52e31;
+            cursor: pointer;
+            outline: none;
+        }
+        .blog-article .cite:focus-visible {
+            outline: 2px solid #f0d3d3;
+            outline-offset: 2px;
+        }
+        .blog-article .cite-card {
+            visibility: hidden;
+            opacity: 0;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            z-index: 20;
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            margin-top: 8px;
+            padding: 12px 14px;
+            background: #ffffff;
+            border: 1px solid #e8c9c9;
+            border-radius: 6px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+            color: #333333;
+            font-family: "Inter", sans-serif;
+            font-size: 0.86rem;
+            font-weight: 400;
+            line-height: 1.5;
+            text-align: left;
+            white-space: normal;
+            cursor: auto;
+            transition: opacity 0.15s ease, visibility 0.15s ease;
+        }
+        .blog-article .cite-card::before {
+            /* invisible bridge so the pointer can move from the term onto the card */
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: -10px;
+            height: 10px;
+        }
+        .blog-article .cite-card a {
+            display: inline;
+            margin-left: 0.3em;
+        }
+        .blog-article .cite:hover .cite-card,
+        .blog-article .cite:focus .cite-card,
+        .blog-article .cite:focus-within .cite-card {
+            visibility: visible;
+            opacity: 1;
+        }
+        .blog-figure {
+            max-width: 600px;
+            margin: 8px auto 28px;
+        }
+        .blog-figure img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        .blog-figure figcaption {
+            font-size: 0.92rem;
+            line-height: 1.6;
+            color: #555555;
+            margin-top: 10px;
+        }
+        .blog-article hr.partial-rule {
+            border: none;
+            border-top: 2px solid #b52e31;
+            width: 80px;
+            max-width: 80px;
+            margin: 36px 0 24px;
+        }
+    </style>
+</head>
+<body class="blog-body">
+<div class="blog-container">
+    <a class="back-link" href="../index.html"><i class="fas fa-arrow-left"></i>Back to home</a>
+
+    <article class="blog-article">
+        <h1 class="blog-title">A theory for reliability and scaling in LLMs</h1>
+        <p class="blog-dek">Why neural scaling law, retrieval, and fine-tuning behave the way they do.</p>
+        <!-- <p class="blog-meta">Subho Majumdar</p> -->
+
+
+        <p>A few days ago, OpenAI and Anthropic each published how the pretraining loss of their frontier models has fallen over the years,
+            but disagreed about what it means.
+            OpenAI suggested that this is an argument in favor of shared limits on frontier development, and
+            Anthropic replied that models with near-identical loss can differ substantially in capability.
+            Underneath this disagreement are a few unanswered questions.
+            Why do LLMs improve at different rates on different tasks?
+            Why does retrieval fix some failures and leave others untouched?
+            Why do errors snowball in some long outputs but not in others?
+            Why does fine-tuning for one skill erode others?</p>
+
+        <p>These questions are usually studied separately, and empirically.
+            <span class="cite" tabindex="0">Neural scaling laws<span class="cite-card" role="tooltip">Jared Kaplan, Sam McCandlish, Tom Henighan, et al. <em>Scaling Laws for Neural Language Models</em>. arXiv:2001.08361, 2020.<a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">link</a></span></span>
+            describe how loss falls with model size and data.
+            <span class="cite" tabindex="0">Exposure bias<span class="cite-card" role="tooltip">Marc&rsquo;Aurelio Ranzato, Sumit Chopra, Michael Auli, et al. <em>Sequence Level Training with Recurrent Neural Networks</em>. ICLR 2016.<a href="https://arxiv.org/abs/1511.06732" target="_blank" rel="noopener">link</a></span></span>
+            describes how a model trained on correct text drifts once it has to condition on its own output.
+            <span class="cite" tabindex="0">Retrieval augmentation<span class="cite-card" role="tooltip">Patrick Lewis, Ethan Perez, Aleksandra Piktus, et al. <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em>. NeurIPS 2020.<a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">link</a></span></span>
+            supplies information the prompt lacks.
+            <span class="cite" tabindex="0">Catastrophic forgetting<span class="cite-card" role="tooltip">James Kirkpatrick, Razvan Pascanu, Neil Rabinowitz, et al. <em>Overcoming catastrophic forgetting in neural networks</em>. Proceedings of the National Academy of Sciences 114(13):3521&ndash;3526, 2017.<a href="https://doi.org/10.1073/pnas.1611835114" target="_blank" rel="noopener">link</a></span></span>
+            describes how specializing a model costs it capabilities it already had.
+            Each of these describes <em>what</em> happens. We know much less about <em>why</em>, and have mostly taken for granted that
+            these phenomena are the way they are because&hellip; they just are.</p>
+
+        <p>In a recent manuscript,
+            <span class="cite" tabindex="0">Limits of Reliability and Scaling in Language Models<span class="cite-card" role="tooltip">Subhabrata Majumdar. <em>Limits of Reliability and Scaling in Language Models</em>. arXiv:2607.14112 [cs.CL], 2026 (v3). 45 pages.<a href="https://arxiv.org/abs/2607.14112" target="_blank" rel="noopener">link</a></span></span>,
+            I propose a single theoretical framework connecting them.
+            It starts from two properties of a task: how much the input tells you about the right output,
+            and how the parts of the output depend on one another.</p>
+
+        <div class="blog-summary">
+            <p class="blog-summary-title">The argument in brief</p>
+            <ul>
+                <li><strong>LLM reliability has a ceiling set by the input.</strong> No model can be more certain about the answer than the subjectivity in its input allows. More compute does not move this ceiling, but relevant context can (sometimes).  This also determines where verifiers help.</li>
+                <li><strong>Generation error is a property of task structure.</strong> How an earlier mistake cascades onto later parts of a long output depends on which parts of the output constrain which others.</li>
+                <li><strong>Scaling and forgetting come from the same structure.</strong> Applied to a mixture of training tasks, the inter-token dependency structure yields scaling-law exponents and explains why fine-tuning can cause catastrophic forgetting.</li>
+                <li><strong>Loss function is not all we need.</strong> Read through this lens, a pretraining loss curve tracks only one of the quantities that determine capability, which is why the curves OpenAI and Anthropic published leave so much unexplained.</li>
+            </ul>
+        </div>
+
+        <h2>Limits of reliability</h2>
+
+        <p>Let's start with a simple observation. If you ask for &ldquo;a function that sorts this list&rdquo; without saying ascending or descending,
+            no model, however large, can be sure which you meant. The information is not in the prompt.
+            The first idea in the paper makes this precise.</p>
+
+        <p>Let $X$ be the observable input and $Y$ the target output. We define the <strong>reliability ceiling</strong> as</p>
+
+        <p>$$R^\star:=\frac{I(X;Y)}{H(Y)} =1-\frac{H(Y\mid X)}{H(Y)}.$$</p>
+
+        <p>Here $H(Y)$ is the total uncertainty about the output, $H(Y\mid X)$ is the uncertainty left once you know the input,
+            and $I(X;Y)$ is the information the input carries about the output.
+            So $R^\star$ is the fraction of the uncertainty about the answer that the input resolves.
+            For a model whose output $\widehat Y$ depends on the target only through $X$,
+            the data processing inequality gives</p>
+
+        <p>$$I(\widehat Y;Y)\leq I(X;Y), \qquad \frac{I(\widehat Y;Y)}{H(Y)}\leq R^\star.$$</p>
+
+        <p>In plain words, a model's output cannot tell you more about the right answer than its input did.
+            This bound holds whatever the architecture.
+            More computation can help a model use the information it has more effectively, but
+            it cannot recover information about a particular target that is absent from everything the model observes.
+
+        <p>This gives a theoretical starting point for <strong>task-dependent performance ceilings</strong>.
+            Tasks differ in how fully their inputs determine an acceptable output.
+            A fully specified computational problem and an open-ended writing prompt leave different kinds of uncertainty unresolved.
+            </p>
+
+        <p>The paper splits this unresolved fraction of output uncertainty into two parts:</p>
+
+        <p>$$1-R^\star=\delta_r+\delta_u.$$</p>
+
+        <p>$\delta_r$ is uncertainty from context that is missing but could be obtained, such as the user's codebase, a fact in an unseen document, or the answer to a clarifying question.
+            $\delta_u$ is residual subjective ambiguity, such as whether a poem should rhyme, which no extra context fully settles.
+            This gives three regimes:
+            <em>fully verifiable</em> tasks, where the input settles the answer ($\delta_r=\delta_u=0$);
+            <em>ideally verifiable</em> tasks, which become fully determined once the missing context is supplied ($\delta_r>0$, $\delta_u=0$);
+            and <em>subjectively uncertain</em> tasks, which keep some ambiguity whatever you add ($\delta_u>0$).</p>
+
+        <p><strong>Context augmentation follows from the same idea.</strong> If extra context $\widetilde C$ becomes observable, the ceiling rises by</p>
+
+        <p>$$\widetilde R^\star-R^\star =\frac{I(\widetilde C;Y\mid X)}{H(Y)}.$$</p>
+
+        <p>That is, context helps exactly as much as it tells you about the answer beyond what the input already did.
+            This gives a common explanation of retrieval augmentation, few-shot examples, and tool calls:
+            each can expose information about the target that the original input lacked.
+            The gain is bounded by $\delta_r$, so no amount of context removes subjective ambiguity.
+        </p>
+
+        <h2>Limits of autoregressive generation</h2>
+
+        <p>The ceiling says how well a model could do in principle. It does not say how a model's output degrades as it generates.
+            LLMs produce text one token at a time ($\widehat y_t$), conditioned on what came before ($\widehat y_{&lt;t})$:</p>
+
+        <p>$$Q_\theta(\widehat y\mid X) =\prod_{t=1}^{L}Q_\theta(\widehat y_t\mid\widehat y_{&lt;t},X).$$</p>
+
+        <p>During training the model always sees the correct previous tokens (teacher forcing).
+            During generation it sees its own, so an early mistake becomes part of the input for everything that follows.
+            But length alone does not determine the damage.
+            Forgetting to close a bracket and misreading the premise of an argument are both single errors,
+            yet the first is local and easy to fix while the second can derail everything after it.</p>
+
+        <p>To measure this, we define <strong>sequence fidelity</strong>, the probability that the whole output is close enough to acceptable:</p>
+
+        <p>$$F_\theta:=\Pr\!\left[d(\widehat Y,Y)\leq\eta\right],$$</p>
+
+        <p>where $d$ measures distance between texts and $\eta$ sets the acceptance threshold.
+            An impossibility result identifies conditions under which the input does not contain enough information to push $F_\theta$ toward one,
+            even when several answers count as acceptable.
+            Further bounds account for the contribution of accumulated generation errors.</p>
+
+        <p>The second key idea, the <strong>dependency kernel</strong>, describes
+            the paths along which those errors can travel:</p>
+
+        <p>$$K_Y(t,t'):=I\!\left(y_t;y_{t'}\mid y_{-\{t,t'\}},X\right).$$</p>
+
+        <p>An entry measures how much knowing the token at position $t$ tells you about the token at $t'$,
+            once you already know the input and every other position.
+            A <em>banded</em> kernel keeps dependencies local, as with syntax or short-range grammar.
+            A <em>dense</em> kernel spreads them across the sequence, as in a proof or a story where an early premise constrains the conclusion.
+            Structured outputs like code often combine strong local constraints with a few long-range links, such as a variable defined at the top and used at the bottom (see figure).</p>
+
+        <figure class="blog-figure">
+            <img src="../images/limits_of_llms_dependency_kernels.png"
+                 alt="Heatmaps of estimated conditional mutual information between output positions t and t' (0 to 31) for HumanEval, MBPP, GSM8K, CNN/DailyMail and WritingPrompts. Code and math tasks show wider, brighter bands around the diagonal; summarization and story writing show narrow, faint bands."
+                 loading="lazy">
+            <figcaption>Estimated dependency kernels $K_Y(t,t')$ over the first 32 output positions for five tasks.
+                The code (HumanEval, MBPP) and math (GSM8K) kernels have wider, stronger bands around the diagonal.
+                The summarization (CNN/DailyMail) and story-writing (WritingPrompts) kernels are narrow and weak over this window.</figcaption>
+        </figure>
+
+        <p>Different kernels give different bounds on how fidelity degrades with length.
+            This offers a task-level explanation of <strong>heterogeneous error propagation</strong>:
+            two models with the same accuracy on short outputs can diverge on long ones
+            because their tasks transmit errors differently.</p>
+
+        <p><strong>Verification fits in as an intervention on drift.</strong>
+            A verifier that catches a deviation and restores the prefix to a correct state stops that error from compounding.
+            The formal result in the paper assumes an idealized verifier whose corrections never make things worse:
+            practical checkers such as compilers, type checkers and unit tests approximate this for the errors they can detect.</p>
+
+        <p>This ties the value of verification to task structure.
+            Syntax and type errors can be caught before generation finishes, because the constraints they violate are local.
+            Global coherence may depend on text not yet written.
+            The framework therefore suggests studying verifiers <em>together</em> with the dependency structure of the task.</p>
+
+        <h2>Limits of scaling</h2>
+
+        <p>The same dependency structure also explains training.
+            Treat pretraining as learning many tasks at once, and average their dependency kernels over the task mixture $\mathcal T$:</p>
+
+        <p>$$\overline K:=\mathbb E_{\tau\sim\mathcal T}[K_Y^\tau].$$</p>
+
+        <p>A spectral decomposition of $\overline K$ gives its <em>modes</em>: recurring patterns of dependency, ordered from most to least prevalent.
+            Roughly, the leading modes are structure shared by a great deal of text, such as local grammar and common idioms,
+            and the tail is rarer, more specialized structure.
+            As is typical of natural data, we assume power law decays for the strength of the modes
+            and the useful prediction signal they carry:</p>
+
+        <p>$$\overline\sigma_k\asymp k^{-\nu_{\mathcal T}}, \qquad \mathbb E_\tau[(\overline f_k^\tau)^2]\asymp k^{-\overline\mu}.$$</p>
+
+        <p>A model with $N$ parameters can represent only so many modes, and $D$ training tokens are enough to estimate only so many reliably.
+            With assumptions linking the spectrum to estimation error and specifying the cost of representing each mode, the framework yields</p>
+
+        <p>$$\mathcal L(N,D) =H(Y\mid X) +\max\!\left\{\frac{A}{N^\alpha},\frac{B}{D^\beta}\right\} +\text{lower-order terms},$$</p>
+
+        <p>with exponents</p>
+
+        <p>$$\alpha=\frac{\overline\mu-1}{d(\nu_{\mathcal T}+1)}, \qquad \beta=\frac{\overline\mu-1}{\nu_{\mathcal T}}.$$</p>
+
+        <p>Here $d$ captures architectural overhead in the representational budget,
+            $\nu_{\mathcal T}$ describes how quickly the modes weaken,
+            and $\overline\mu$ describes how concentrated the prediction signal is in the leading modes.</p>
+
+        <p>This connects to <strong>neural scaling laws</strong> in two ways.
+            First, the exponents, usually fitted empirically, get a structural interpretation: they depend on the training mixture and on the cost of representation.
+            Second, the maximum expresses a bottleneck: a mode is only useful if the model can represent it <em>and</em> the data suffice to learn it.
+            Increasing one resource far beyond the other leaves the binding limitation largely intact.
+            Scaling both together recovers the
+            <span class="cite" tabindex="0">Chinchilla<span class="cite-card" role="tooltip">Jordan Hoffmann, Sebastian Borgeaud, Arthur Mensch, et al. <em>Training Compute-Optimal Large Language Models</em>. NeurIPS 2022.<a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">link</a></span></span>-style
+            power-law behavior.</p>
+
+        <p>The first term, $H(Y\mid X)$, links scaling back to reliability. Cross-entropy loss splits exactly into two parts:</p>
+
+        <p>$$\mathcal L =H(Y\mid X) +\mathbb E_X\!\left[D_{\mathrm{KL}}(P_{Y\mid X}\Vert Q_{\theta,Y\mid X})\right].$$</p>
+
+        <p>The first is the uncertainty that remains in the text given its context, which no model can remove.
+            The second is the extra loss from the model's imperfect predictions.
+            Training shrinks the second term. Informative context shrinks the first.
+            The framework thus places scaling and context augmentation in the same equation while showing that they act on different terms.</p>
+
+        <p><strong>Catastrophic forgetting follows from the same representational budget.</strong>
+            Fine-tuning shifts a fixed model capacity budget toward modes useful for the target task, and modes supporting other tasks may be suppressed.
+            How exposed another task is depends on how closely its dependency structure aligns with the target's:</p>
+
+        <p>$$\rho(\tau,\tau^\star) :=\frac{\operatorname{tr}(K_Y^\tau K_Y^{\tau^\star})} {\lVert K_Y^\tau\rVert_F\,\lVert K_Y^{\tau^\star}\rVert_F}.$$</p>
+
+        <p>This is essentially a cosine similarity between two tasks' dependency kernels.
+            Under the paper's shared-basis approximation and capacity model, the forgetting bound contains a factor $\sqrt{1-\rho(\tau,\tau^\star)^2}$.
+            Tasks that rely on patterns similar to the fine-tuning target are protected; tasks that rely on different patterns are exposed.
+            Specialization and forgetting thus come from the same finite budget of modes that produces capacity scaling.</p>
+
+        <h2 id="loss-curves">Reading the published loss curves</h2>
+
+        <p>Pretraining loss, often reported as log-perplexity, is the average cross-entropy of a base model's next-token predictions on held-out text.
+            Within two weeks of each other, two frontier AI developers published how this number has changed across their models:</p>
+
+        <ul>
+            <li><strong>OpenAI.</strong> In
+                <span class="cite" tabindex="0">Perplexity and Intelligence<span class="cite-card" role="tooltip">Jakub Pachocki. <em>Perplexity and Intelligence</em>. OpenAI, November 22, 2026.<a href="https://openai.com/index/perplexity-and-intelligence" target="_blank" rel="noopener">link</a></span></span>,
+                Jakub Pachocki reports base-model log-perplexity on a fixed held-out dataset drawn from OpenAI's internal codebase:
+                about 0.99 for GPT-3.5, 0.91 for GPT-4, and below 0.8 for recent models, with a steep drop during 2026.
+                An independent
+                <span class="cite" tabindex="0">analysis by METR<span class="cite-card" role="tooltip">Ajeya Cotra, Jean-Stanislas Denain, Tom Cunningham. <em>Interpreting a recent acceleration in pretraining loss</em>. METR, November 24, 2026 (updated December 4, 2026).<a href="https://metr.org/blog/2026-11-24-interpreting-a-recent-acceleration-in-pretraining-loss/" target="_blank" rel="noopener">link</a></span></span>
+                estimates that this loss has fallen roughly 4 to 10 times faster since early 2026 than in 2022&ndash;2025.
+                Pachocki proposes common capability limits, based on perplexity and other measurements, that developers could commit not to cross
+                until the ability to monitor AI behavior reaches a concrete milestone.</li>
+            <li><strong>Anthropic.</strong> In
+                <span class="cite" tabindex="0">Measuring model capabilities for pacing the frontier<span class="cite-card" role="tooltip">Jared Kaplan. <em>Measuring model capabilities for pacing the frontier</em>. Anthropic, December 4, 2026.<a href="https://www.anthropic.com/research/measuring-capabilities-pacing-frontier" target="_blank" rel="noopener">link</a></span></span>,
+                Jared Kaplan publishes Anthropic's own curve and argues that loss alone is a poor pacing metric.
+                Claude 3.5, 3.6 and 3.7 Sonnet have near-identical pretraining losses but internal capability-index scores of 130, 133 and 140.
+                In the same comparison, GPT-4.5 has lower loss than o3 (about 0.876 versus 0.902) but a lower score (137 versus 149).</li>
+        </ul>
+
+        <p>I will not take a position on the policy question here, but several issues raised in the posts 
+            connect directly to our framework above.</p>
+
+        <p><strong>The unknown floor is the conditional entropy of the evaluation set.</strong>
+            Both labs note that nobody knows the lowest achievable loss.
+            In the decomposition above, that floor is $H(Y\mid X)$ for the held-out corpus,
+            and only the KL term can be reduced by training.
+            This is one reason why the two labs' numbers are not comparable: different training corpora have different floors,
+            so the metrics reported reflect the data as much as the models.
+            It also makes a raw curve hard to read without an estimate of the floor.
+            Take OpenAI's move from about 0.91 to about 0.76.
+            If the floor is 0.6, that removes about half of the reducible loss; if the floor is 0.3, about a quarter
+            (METR's effective-compute calculation assumes a floor in this range).
+            Pachocki's remark that, as the floor approaches, smaller gains in perplexity will correspond to larger leaps in intelligence makes the same point:
+            progress is better measured on the excess loss $\mathcal L-H(Y\mid X)$ than on $\mathcal L$ itself.</p>
+
+        <p><strong>One loss value averages over many tasks.</strong>
+            A held-out loss is a single average over everything the evaluation corpus contains, in OpenAI's case code.
+            In our framework, capability on a particular task depends on whether the modes it needs are represented and learnable,
+            and on how its dependency structure aligns with the rest of the mixture.
+            Very different allocations across modes can produce the same average.
+            So two models with equal loss can differ on particular tasks,
+            and a model with lower loss can be worse on the tasks a capability index weights heavily, as in the GPT-4.5 and o3 comparison.</p>
+
+        <p><strong>Post-training reallocates capacity rather than compressing more.</strong>
+            Kaplan's central observation is that large-scale reinforcement learning brought large capability gains with almost no change in loss.
+            Our proposal describes what happens during post-training:
+            fine-tuning shifts a fixed capacity budget toward modes useful for the target tasks.
+            That can raise fidelity on those tasks while leaving the average loss on a broad corpus unchanged, or even slightly worse.
+            The comparison of three Sonnet models above, where pretraining loss flattens but capability rises, fits this picture.</p>
+
+        <p><strong>Held-out loss is computed under teacher forcing.</strong>
+            Pachocki notes that chain-of-thought reasoning does not reduce perplexity, even though it greatly increases capability.
+            Our framework predicts this.
+            Held-out loss scores each token given the true prefix, so it never sees the drift that occurs when a model conditions on its own output.
+            Fidelity on long outputs depends on how the task's dependency structure propagates errors and on whether they are caught and corrected.
+            Reasoning traces and verification act on that mechanism, and on how effectively the model uses information it already has.
+            They cannot raise the reliability ceiling, since self-generated tokens carry no information about the target beyond $X$,
+            but they can narrow the gap between what a model achieves and that ceiling.
+            On the other hand, retrieval and tool use add observable context, and can raise the ceiling itself.</p>
+
+        <p><strong>A faster-falling loss may partly reflect changed exponents.</strong>
+            METR notes that scaling-law exponents and irreducible losses have likely changed over time, which weakens any conversion of the 2026 drop into effective compute.
+            Our framework gives one reason the exponents should move: $\alpha$ and $\beta$ depend on the training mixture's spectrum $(\nu_{\mathcal T},\overline\mu)$,
+            so a change in data mixture or training recipe changes the slope of the curve, not only the position on it.
+            Task alignment $\rho$ adds a further caveat.
+            OpenAI's evaluation corpus is code. If training mixtures have shifted toward code-like dependency structure,
+            loss on that corpus could fall faster than capability on tasks less aligned with it.
+            I do not know whether this has happened, and METR raises a related concern that the trend may be specific to code.
+            But it is testable: if mixture shift is part of the explanation,
+            the 2026 acceleration should be smaller on held-out sets whose dependency structure is less like code.</p>
+
+        <p>The framework agrees with both labs that loss is informative but incomplete, and it is fairly specific about where the gaps lie:</p>
+
+        <table class="blog-table">
+            <thead>
+                <tr><th>What pretraining loss does not show</th><th>Where it sits in the framework</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>How close the evaluation set is to its floor</td><td>Conditional entropy $H(Y\mid X)$ of that set</td></tr>
+                <tr><td>Which tasks improve</td><td>Allocation of capacity across dependency modes</td></tr>
+                <tr><td>Gains from RL and other post-training</td><td>Reallocation of capacity toward target tasks</td></tr>
+                <tr><td>Errors compounding during generation</td><td>Dependency kernel $K_Y$ and drift under free generation</td></tr>
+                <tr><td>Benefit of retrieval and tools at inference</td><td>Change in the reliability ceiling $R^\star$</td></tr>
+            </tbody>
+        </table>
+
+        <p>Each of these is a separate quantity, and they can move independently.
+            Whether that argues for several pacing metrics, as Anthropic proposes, or for perplexity alongside other measurements, as OpenAI's proposal already allows,
+            is a policy question.</p>
+
+        <h2>Looking ahead</h2>
+
+        <p>The central proposal in my paper is that task-dependent ceilings, the benefit of context, reference-sensitive evaluation, error propagation, verification, scaling and forgetting can all be studied within one framework.
+            How much the input reveals about the output sets the information limit.
+            How the output's parts depend on one another governs error propagation and, under additional assumptions, the cost of learning and representing a mixture of tasks.</p>
+
+        <p>To validate the theory, the next (empirical) steps are to develop reliable estimators of the quantities proposed,
+            test whether they predict differences across tasks and training mixtures, and find where the assumptions break.
+            The newly published loss series are a natural first test case, especially if developers also report loss on held-out sets with different dependency structure.
+            I would welcome feedback from researchers working on scaling, evaluation, long-form generation and continual learning.</p>
+
+        <hr class="partial-rule">
+
+        <p class="blog-reference">Subhabrata Majumdar. <em>Limits of Reliability and Scaling in Language Models</em>. arXiv:2607.14112 [cs.CL], 2026.
+            <a href="https://arxiv.org/abs/2607.14112v3" target="_blank" rel="noopener">link</a></p>
+    </article>
+</div>
+
+<div id="news" class="container container-fluid">
+    <p style="text-align:left">
+    © Subhabrata Majumdar 2026.
+    </p>
+</div>
+<br>
+<script>
+// Keep citation cards inside the viewport.
+document.querySelectorAll('.blog-article .cite').forEach(function (cite) {
+    var card = cite.querySelector('.cite-card');
+    function place() {
+        card.style.left = '0px';
+        var margin = 12, vw = document.documentElement.clientWidth;
+        var r = card.getBoundingClientRect(), shift = 0;
+        if (r.right > vw - margin) shift = (vw - margin) - r.right;
+        if (r.left + shift < margin) shift = margin - r.left;
+        card.style.left = shift + 'px';
+    }
+    cite.addEventListener('mouseenter', place);
+    cite.addEventListener('focusin', place);
+});
+</script>
+</body>
+</html>
